@@ -75,3 +75,44 @@ def login_page(page) -> LoginPage:
     lp = LoginPage(page)
     lp.navigate()
     return lp
+
+from utils.helpers import generate_dynamic_email
+from pages.onboarding_page import OnboardingPage
+import re
+
+@pytest.fixture()
+def onboarding_page(page) -> OnboardingPage:
+    return OnboardingPage(page)
+
+@pytest.fixture()
+def new_user_page(login_page, onboarding_page):
+    """
+    Creates a new user session by generating a dynamic email, logging in, 
+    and landing on the first step of the onboarding flow.
+    Returns the OnboardingPage object.
+    """
+    email = generate_dynamic_email()
+    login_page.submit_email(email)
+    
+    # Check if OTP is required (sometimes new user flows skip it or auto-verify in sandbox)
+    try:
+        # Wait up to 5 seconds to see if OTP appears
+        login_page.otp_digit_1.wait_for(state="visible", timeout=5000)
+        is_otp_visible = True
+    except Exception:
+        is_otp_visible = False
+
+    if is_otp_visible:
+        # Enter OTP
+        login_page.otp_digit_1.type("1")
+        login_page.otp_digit_2.type("2")
+        login_page.otp_digit_3.type("3")
+        login_page.otp_digit_4.type("4")
+    
+    # Wait for redirect to onboarding specifically
+    login_page.page.wait_for_url(re.compile(r".*/name-onboarding.*"), timeout=15000)
+    
+    # Wait for the actual onboarding step to render to avoid test flakiness
+    onboarding_page.first_name_input.wait_for(state="visible", timeout=15000)
+    
+    return onboarding_page

@@ -56,15 +56,8 @@ class TestLoginSmoke:
 class TestLoginPositive:
     """Happy-path scenarios — valid emails that should trigger OTP flow."""
 
-    # ------------------------------------------------------------------
-    # Helper used across all positive tests
-    # ------------------------------------------------------------------
     @staticmethod
     def _assert_otp_section_appeared(login_page) -> None:
-        """
-        After clicking Send Code, OTP digit fields must become visible.
-        Uses an explicit timeout to handle network latency in sandbox.
-        """
         expect(login_page.otp_digit_1).to_be_visible(timeout=TIMEOUT_MS)
         expect(login_page.otp_digit_2).to_be_visible(timeout=TIMEOUT_MS)
         expect(login_page.otp_digit_3).to_be_visible(timeout=TIMEOUT_MS)
@@ -74,25 +67,16 @@ class TestLoginPositive:
 
     @pytest.mark.positive
     def test_valid_email_sends_otp(self, login_page):
-        """
-        TC-P-01 | Valid email → Send Code → OTP section appears.
-        Verify all four OTP digit fields become visible.
-        """
         login_page.submit_email(VALID_EMAIL)
         self._assert_otp_section_appeared(login_page)
 
     @pytest.mark.positive
     def test_valid_email_enter_otp_and_submit(self, login_page):
-        """
-        TC-P-02 | Valid email → Send Code → Enter OTP (1234) → success state.
-        After entering the OTP the app should navigate away from /login.
-        """
         login_page.submit_email(VALID_EMAIL)
         self._assert_otp_section_appeared(login_page)
 
         login_page.enter_otp(STATIC_OTP)
 
-        # The app may redirect to a dashboard / home after correct OTP
         expect(login_page.page).not_to_have_url(
             "https://app.sandbox.v2.zupaloop.ai/login",
             timeout=TIMEOUT_MS,
@@ -100,36 +84,36 @@ class TestLoginPositive:
 
     @pytest.mark.positive
     def test_uppercase_email_sends_otp(self, login_page):
-        """
-        TC-P-03 | Email with UPPERCASE characters — system should normalise
-        and still dispatch the OTP code.
-        """
         upper_email = VALID_EMAIL.upper()
         login_page.submit_email(upper_email)
+
+        try:
+            login_page.page.wait_for_url("**auth.sandbox.zupaloop.ai/**", timeout=5000)
+        except:
+            pass
+
         self._assert_otp_section_appeared(login_page)
 
     @pytest.mark.positive
     def test_email_with_leading_trailing_spaces(self, login_page):
-        """
-        TC-P-04 | Email surrounded by whitespace — should be trimmed by
-        the app/browser and OTP must still be sent successfully.
-        """
         spaced_email = f"  {VALID_EMAIL}  "
-        login_page.fill_email(spaced_email)
-        login_page.click_send_code()
+
+        login_page.submit_email(spaced_email)
+
+        try:
+            login_page.page.wait_for_url("**auth.sandbox.zupaloop.ai/**", timeout=5000)
+        except:
+            pass
+
         self._assert_otp_section_appeared(login_page)
 
     @pytest.mark.positive
     def test_max_length_local_part_email(self, login_page):
-        """
-        TC-P-05 | Email with a 64-character local part (RFC 5321 max).
-        Must be accepted and OTP section must appear.
-        """
-        local_part = "a" * 64                          # exactly 64 chars
+        local_part = "a" * 64
         long_email = f"{local_part}@sandbox.zupaloop.ai"
+
         login_page.submit_email(long_email)
         self._assert_otp_section_appeared(login_page)
-
 
 # ===========================================================================
 #  NEGATIVE TESTS
