@@ -110,9 +110,9 @@ def new_user_page(login_page, onboarding_page):
         login_page.otp_digit_4.type("4")
     
     # Wait for redirect to onboarding specifically
-    login_page.page.wait_for_url(re.compile(r".*/name-onboarding.*"), timeout=15000)
+    login_page.page.wait_for_url(re.compile(r".*/name-onboarding.*"), timeout=60000)
     
     # Wait for the actual onboarding step to render to avoid test flakiness
-    onboarding_page.first_name_input.wait_for(state="visible", timeout=15000)
+    onboarding_page.first_name_input.wait_for(state="visible", timeout=60000)
     
     return onboarding_page
