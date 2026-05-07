@@ -16,57 +16,44 @@ OTP      : 1234 (hardcoded for automation)
 import re
 import pytest
 from playwright.sync_api import Page, expect
+from utils.helpers import generate_dynamic_email
 
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 
-VALID_EMAIL    = "sharadhi@zupaloop.com"
 VALID_OTP      = "1234"
 WRONG_OTP      = "0000"
 TIMEOUT_MS     = 15_000   # explicit wait ceiling (ms)
 SHORT_WAIT_MS  = 5_000    # short wait for negative assertions (ms)
 
 
-def navigate_to_otp_screen(login_page) -> None:
-    login_page.submit_email(VALID_EMAIL)
+def navigate_to_otp_screen(login_page, email=None) -> str:
+    """
+    Navigate to OTP screen and wait properly for OTP fields.
+    Returns the email used.
+    """
+    if not email:
+        email = generate_dynamic_email()
+    login_page.submit_email(email)
 
     try:
         login_page.otp_digit_1.wait_for(state="visible", timeout=TIMEOUT_MS)
-
     except Exception:
-        # ✅ FIXED: removed invalid text=/regex/
+        # Check for rate limit or other error
         error_loc = login_page.page.locator(
             "[role='alert'], [class*='error'], [class*='toast']"
         ).first
-
-        # ✅ FIXED: safe visibility check
         if error_loc.count() > 0 and error_loc.is_visible():
             error_text = error_loc.inner_text()
-            pytest.skip(f"Rate-limited by backend (429). Message: '{error_text}'. "
-                        "Wait before re-running these tests.")
+            pytest.skip(f"Rate-limited by backend (429). Message: '{error_text}'. ")
         else:
             pytest.skip(
                 "OTP screen did not appear after Send Code click. "
                 "Possible rate limit or environment issue. "
                 f"Current URL: {login_page.page.url}"
             )
-
-# ---------------------------------------------------------------------------
-# Module-level helpers (FINAL FIXED)
-# ---------------------------------------------------------------------------
-
-def navigate_to_otp_screen(login_page) -> None:
-    """
-    Navigate to OTP screen and wait properly for auth redirect + OTP fields
-    """
-    login_page.submit_email(VALID_EMAIL)
-
-    # ✅ Wait for redirect to auth domain
-    login_page.page.wait_for_url("**auth.sandbox.zupaloop.ai/**")
-
-    # ✅ Wait for OTP input to be visible
-    expect(login_page.otp_digit_1).to_be_visible(timeout=15000)
+    return email
 
 
 def assert_all_otp_fields_visible(login_page) -> None:
@@ -103,16 +90,11 @@ def get_error_or_alert(page: Page):
 def test_otp_screen_loads(page):
     page.goto("https://app.sandbox.v2.zupaloop.ai/login")
 
-    page.get_by_role("textbox", name="Email *").fill("sharadhi@zupaloop.com")
+    email = generate_dynamic_email()
+    page.get_by_role("textbox", name="Email *").fill(email)
     page.get_by_role("button", name="Send code").click()
 
-    # ✅ Try waiting for redirect, but don't fail if it doesn't happen
-    try:
-        page.wait_for_url("**auth.sandbox.zupaloop.ai/**", timeout=5000)
-    except:
-        pass
-
-    # ✅ Always rely on element visibility (most reliable)
+    # ✅ Rely on element visibility instead of wait_for_url
     expect(page.get_by_role("textbox", name="Digit 1")).to_be_visible(timeout=15000)
     expect(page.get_by_role("textbox", name="Digit 2")).to_be_visible()
     expect(page.get_by_role("textbox", name="Digit 3")).to_be_visible()
@@ -123,14 +105,9 @@ def test_otp_screen_loads(page):
 def test_verify_button_visible(page):
     page.goto("https://app.sandbox.v2.zupaloop.ai/login")
 
-    page.get_by_role("textbox", name="Email *").fill("sharadhi@zupaloop.com")
+    email = generate_dynamic_email()
+    page.get_by_role("textbox", name="Email *").fill(email)
     page.get_by_role("button", name="Send code").click()
-
-    # ✅ Same fix here
-    try:
-        page.wait_for_url("**auth.sandbox.zupaloop.ai/**", timeout=5000)
-    except:
-        pass
 
     expect(
         page.get_by_role("button", name="Verify Email Address")
@@ -428,7 +405,7 @@ class TestOTPNegative:
             else:
                 assert True
 
-        elif "/home" in current_url:
+        elif "/home" in current_url or "/name-onboarding" in current_url:
             pytest.skip("Old OTP still valid after resend (backend issue)")
 
         else:

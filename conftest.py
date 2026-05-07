@@ -109,10 +109,26 @@ def new_user_page(login_page, onboarding_page):
         login_page.otp_digit_3.type("3")
         login_page.otp_digit_4.type("4")
     
-    # Wait for redirect to onboarding specifically
-    login_page.page.wait_for_url(re.compile(r".*/name-onboarding.*"), timeout=60000)
-    
     # Wait for the actual onboarding step to render to avoid test flakiness
     onboarding_page.first_name_input.wait_for(state="visible", timeout=60000)
     
     return onboarding_page
+
+
+@pytest.fixture()
+def new_user_at_step2(new_user_page) -> "OnboardingPage":
+    """
+    Advances past Step 1 (Name) so every Step 2 test starts on the
+    Team Size screen.  Depends on new_user_page which already handles
+    dynamic email generation, OTP, and Step 1 load.
+    """
+    onboarding = new_user_page  # already an OnboardingPage at Step 1
+
+    # Fill a valid name and click Continue to reach Step 2
+    onboarding.enter_name("Automation User")
+    onboarding.click_continue()
+
+    # Wait until the Team Size heading is rendered
+    onboarding.wait_for_step2(timeout=30_000)
+
+    return onboarding

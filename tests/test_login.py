@@ -13,12 +13,12 @@ Base URL  : https://app.sandbox.v2.zupaloop.ai/login
 
 import pytest
 from playwright.sync_api import expect
+from utils.helpers import generate_dynamic_email
 
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 
-VALID_EMAIL   = "testuser@sandbox.zupaloop.ai"
 STATIC_OTP    = "1234"
 TIMEOUT_MS    = 15_000   # explicit wait ceiling
 
@@ -67,12 +67,14 @@ class TestLoginPositive:
 
     @pytest.mark.positive
     def test_valid_email_sends_otp(self, login_page):
-        login_page.submit_email(VALID_EMAIL)
+        email = generate_dynamic_email()
+        login_page.submit_email(email)
         self._assert_otp_section_appeared(login_page)
 
     @pytest.mark.positive
     def test_valid_email_enter_otp_and_submit(self, login_page):
-        login_page.submit_email(VALID_EMAIL)
+        email = generate_dynamic_email()
+        login_page.submit_email(email)
         self._assert_otp_section_appeared(login_page)
 
         login_page.enter_otp(STATIC_OTP)
@@ -84,26 +86,18 @@ class TestLoginPositive:
 
     @pytest.mark.positive
     def test_uppercase_email_sends_otp(self, login_page):
-        upper_email = VALID_EMAIL.upper()
+        email = generate_dynamic_email()
+        upper_email = email.upper()
         login_page.submit_email(upper_email)
-
-        try:
-            login_page.page.wait_for_url("**auth.sandbox.zupaloop.ai/**", timeout=5000)
-        except:
-            pass
 
         self._assert_otp_section_appeared(login_page)
 
     @pytest.mark.positive
     def test_email_with_leading_trailing_spaces(self, login_page):
-        spaced_email = f"  {VALID_EMAIL}  "
+        email = generate_dynamic_email()
+        spaced_email = f"  {email}  "
 
         login_page.submit_email(spaced_email)
-
-        try:
-            login_page.page.wait_for_url("**auth.sandbox.zupaloop.ai/**", timeout=5000)
-        except:
-            pass
 
         self._assert_otp_section_appeared(login_page)
 
